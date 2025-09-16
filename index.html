@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Buddy - Student Mocks Quiz/Exam Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- AlpineJS (latest CDN, production mode) -->
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div x-data="quizApp()" class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-indigo-800 mb-2">
+                <i class="fas fa-graduation-cap mr-3"></i>Quiz Buddy
+            </h1>
+            <p class="text-gray-600 text-lg">Your Ultimate Student Review Tool</p>
+        </div>
+
+        <!-- Setup Page -->
+        <div x-show="currentPage === 'setup'" class="max-w-4xl mx-auto">
+            <div class="bg-white rounded-lg shadow-lg p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-cog mr-2"></i>Setup Your Quiz
+                </h2>
+
+                <!-- Tabs -->
+                <div class="flex border-b border-gray-200 mb-6">
+                    <button @click="activeTab = 'upload'" 
+                            :class="activeTab === 'upload' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500'"
+                            class="py-2 px-4 border-b-2 font-medium text-sm">
+                        <i class="fas fa-upload mr-2"></i>Upload JSON
+                    </button>
+                    <button @click="activeTab = 'guide'" 
+                            :class="activeTab === 'guide' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500'"
+                            class="py-2 px-4 border-b-2 font-medium text-sm">
+                        <i class="fas fa-book mr-2"></i>JSON Guide
+                    </button>
+                    <button @click="activeTab = 'builder'" 
+                            :class="activeTab === 'builder' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500'"
+                            class="py-2 px-4 border-b-2 font-medium text-sm">
+                        <i class="fas fa-magic mr-2"></i>Prompt Builder
+                    </button>
+                </div>
+
+                <!-- Upload Tab -->
+                <div x-show="activeTab === 'upload'" class="space-y-6">
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                        <h3 class="text-lg font-medium text-gray-900 mb-2">Upload Your Quiz JSON</h3>
+                        <p class="text-gray-500 mb-4">Drag and drop your JSON file here, or click to browse</p>
+                        <input type="file" 
+                               @change="handleFileUpload($event)" 
+                               accept=".json"
+                               class="hidden" 
+                               id="jsonFile">
+                        <label for="jsonFile" 
+                               class="bg-indigo-600 text-white px-6 py-2 rounded-lg cursor-pointer hover:bg-indigo-700 transition-colors">
+                            Choose File
+                        </label>
+                    </div>
+
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-8">
+                        <h3 class="text-lg font-medium text-gray-900 mb-2">Or Paste JSON Here</h3>
+                        <p class="text-gray-500 mb-4">Enter your quiz JSON directly below</p>
+                        <textarea 
+                            x-model="jsonTextInput" 
+                            placeholder="Paste your JSON here..."
+                            class="form-input w-full h-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent font-mono text-sm"
+                            @input="uploadError = null; uploadedQuiz = null"></textarea>
+                        <button 
+                            @click="handleJsonTextInput" 
+                            class="mt-4 bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                            <i class="fas fa-upload mr-2"></i>Load JSON
+                        </button>
+                    </div>
+
+                    <div x-show="uploadedQuiz" class="bg-green-50 border border-green-200 rounded-lg p-4">
+                        <div class="flex items-center">
+                            <i class="fas fa-check-circle text-green-500 mr-2"></i>
+                            <span class="text-green-800 font-medium">Quiz loaded successfully!</span>
+                        </div>
+                        <div class="mt-2 text-sm text-green-700">
+                            <span x-text="uploadedQuiz ? uploadedQuiz.questions.length : 0"></span> questions found
+                        </div>
+                        <button @click="startQuiz()" 
+                                class="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors">
+                            <i class="fas fa-play mr-2"></i>Start Quiz
+                        </button>
+                    </div>
+
+                    <div x-show="uploadError" class="bg-red-50 border border-red-200 rounded-lg p-4">
+                        <div class="flex items-center">
+                            <i class="fas fa-exclamation-circle text-red-500 mr-2"></i>
+                            <span class="text-red-800 font-medium">Error loading quiz</span>
+                        </div>
+                        <div class="mt-2 text-sm text-red-700" x-text="uploadError"></div>
+                    </div>
+                </div>
+
+                <!-- Prompt Builder Tab -->
+                <div x-show="activeTab === 'builder'" class="space-y-6">
+                    <div class="bg-purple-50 border border-purple-200 rounded-lg p-6">
+                        <h3 class="text-lg font-bold text-purple-800 mb-4">
+                            <i class="fas fa-magic mr-2"></i>AI Prompt Builder
+                        </h3>
+                        <p class="text-purple-700 mb-4">Generate a prompt to create quiz JSON using AI tools like ChatGPT:</p>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Quiz Topic</label>
+                                <input type="text" 
+                                       x-model="promptBuilder.topic"
+                                       placeholder="e.g., World History, Mathematics, Science"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Number of Questions</label>
+                                <input type="number" 
+                                       x-model="promptBuilder.questionCount"
+                                       min="1" max="100"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Question Types</label>
+                                <div class="space-y-2">
+                                    <label class="flex items-center">
+                                        <input type="checkbox" x-model="promptBuilder.types.multiple_choice" class="mr-2">
+                                        <span>Multiple Choice</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="checkbox" x-model="promptBuilder.types.fill_blank" class="mr-2">
+                                        <span>Fill in the Blank</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="checkbox" x-model="promptBuilder.types.identification" class="mr-2">
+                                        <span>Identification</span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Difficulty Level</label>
+                                <select x-model="promptBuilder.difficulty" 
+                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                                    <option value="easy">Easy</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="hard">Hard</option>
+                                    <option value="mixed">Mixed</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Additional Details</label>
+                                <textarea 
+                                    x-model="promptBuilder.details"
+                                    placeholder="e.g., Include questions about Laravel middleware, focus on practical examples, avoid overly simple questions"
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent h-24"></textarea>
+                            </div>
+                            
+                            <button @click="generatePrompt()" 
+                                    class="w-full bg-purple-600 text-white py-2 px-4 rounded-lg hover:bg-purple-700 transition-colors">
+                                <i class="fas fa-wand-magic-sparkles mr-2"></i>Generate Prompt
+                            </button>
+                        </div>
+                        
+                        <div x-show="generatedPrompt" class="mt-6">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Generated Prompt (Copy this to AI):</label>
+                            <textarea x-model="generatedPrompt" 
+                                      readonly
+                                      class="w-full h-32 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 font-mono text-sm"
+                                      @click="$event.target.select()"></textarea>
+                            <button @click="copyPrompt()" 
+                                    class="mt-2 bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
+                                <i class="fas fa-copy mr-2"></i>Copy to Clipboard
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Guide Tab (unchanged) -->
+                <div x-show="activeTab === 'guide'" class="space-y-6">
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-6">
+                        <h3 class="text-lg font-bold text-blue-800 mb-4">
+                            <i class="fas fa-info-circle mr-2"></i>JSON Format Guide
+                        </h3>
+                        <p class="text-blue-700 mb-4">Your JSON file should follow this structure:</p>
+                        
+                        <div class="bg-gray-800 text-green-400 p-4 rounded-lg font-mono text-sm overflow-x-auto">
+<pre>{
+  "title": "Sample Quiz",
+  "description": "A sample quiz for demonstration",
+  "questions": [
+    {
+      "id": 1,
+      "type": "multiple_choice",
+      "question": "What is the capital of France?",
+      "options": ["London", "Berlin", "Paris", "Madrid"],
+      "answer": "Paris"
+    },
+    {
+      "id": 2,
+      "type": "fill_blank",
+      "question": "The chemical symbol for water is ____.",
+      "answer": "H2O"
+    },
+    {
+      "id": 3,
+      "type": "identification",
+      "question": "Who wrote Romeo and Juliet?",
+      "answer": "William Shakespeare"
+    }
+  ]
+}</pre>
+                        </div>
+
+                        <div class="mt-6 space-y-4">
+                            <h4 class="font-bold text-blue-800">Question Types:</h4>
+                            <div class="grid md:grid-cols-3 gap-4">
+                                <div class="bg-white p-4 rounded-lg border">
+                                    <h5 class="font-semibold text-gray-800">Multiple Choice</h5>
+                                    <p class="text-sm text-gray-600">type: "multiple_choice"</p>
+                                    <p class="text-sm text-gray-600">Requires: options array, answer string</p>
+                                </div>
+                                <div class="bg-white p-4 rounded-lg border">
+                                    <h5 class="font-semibold text-gray-800">Fill in the Blank</h5>
+                                    <p class="text-sm text-gray-600">type: "fill_blank"</p>
+                                    <p class="text-sm text-gray-600">Requires: answer string</p>
+                                </div>
+                                <div class="bg-white p-4 rounded-lg border">
+                                    <h5 class="font-semibold text-gray-800">Identification</h5>
+                                    <p class="text-sm text-gray-600">type: "identification"</p>
+                                    <p class="text-sm text-gray-600">Requires: answer string</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quiz Page (unchanged from previous) -->
+        <div x-show="currentPage === 'quiz' && currentQuestion" class="space-y-6">
+            <div class="flex justify-between items-center">
+                <button @click="exitQuiz" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg shadow">Exit</button>
+                <div class="font-medium">
+                    <span x-text="'Question ' + (currentQuestionIndex + 1) + ' of ' + (quiz.questions ? quiz.questions.length : 0)"></span>
+                </div>
+                <div class="font-medium">
+                    <span x-text="'Score: ' + score + ' / ' + totalAnswered"></span>
+                </div>
+            </div>
+            
+            <div>
+                <h3 class="text-xl font-semibold mb-4" x-text="currentQuestion.question"></h3>
+                
+                <!-- Multiple Choice -->
+                <template x-if="currentQuestion.type === 'multiple_choice'">
+                    <div class="space-y-3">
+                        <template x-for="option in currentQuestion.options" :key="option">
+                            <label 
+                                class="block cursor-pointer select-none rounded-lg border px-4 py-3 shadow-sm transition
+                                    hover:border-blue-400 hover:bg-blue-50"
+                                :class="{
+                                    'border-blue-600 bg-blue-100 ring-2 ring-blue-500': userAnswers[currentQuestion.id] === option,
+                                    'opacity-60 cursor-not-allowed': answeredQuestions.includes(currentQuestion.id)
+                                }">
+                                <!-- Hidden Radio -->
+                                <input 
+                                    type="radio" 
+                                    :name="'question-' + currentQuestion.id" 
+                                    :value="option" 
+                                    x-model="userAnswers[currentQuestion.id]" 
+                                    class="hidden"
+                                    :disabled="answeredQuestions.includes(currentQuestion.id)"
+                                    @change="console.log('Selected:', userAnswers[currentQuestion.id], 'Question ID:', currentQuestion.id)">
+                                <span class="text-gray-800" x-text="option"></span>
+                            </label>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- Fill in the blank & Identification -->
+                <template x-if="currentQuestion.type === 'fill_blank' || currentQuestion.type === 'identification'">
+                    <input 
+                        type="text" 
+                        x-model="userAnswers[currentQuestion.id]" 
+                        class="form-input mt-3 w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200" 
+                        placeholder="Your answer"
+                        :disabled="answeredQuestions.includes(currentQuestion.id)"
+                        @input="console.log('Input:', userAnswers[currentQuestion.id], 'Question ID:', currentQuestion.id)">
+                </template>
+                
+                <!-- Answer Feedback -->
+                <template x-if="showAnswer">
+                    <div class="mt-5 p-4 rounded-lg border shadow bg-gray-50">
+                        <p class="text-green-600 font-semibold" x-show="isCorrect">✅ Correct!</p>
+                        <p class="text-red-600 font-semibold" x-show="!isCorrect">❌ Incorrect</p>
+                        <p class="mt-2"><strong>Correct Answer:</strong> <span x-text="currentQuestion.answer"></span></p>
+                        <p><strong>Your Answer:</strong> <span x-text="userAnswers[currentQuestion.id] || 'No answer provided'"></span></p>
+                    </div>
+                </template>
+                
+                <!-- Navigation Buttons -->
+                <div class="flex justify-between mt-6">
+                    <button 
+                        @click="previousQuestion" 
+                        :disabled="currentQuestionIndex === 0" 
+                        class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg shadow" 
+                        :class="{ 'opacity-50 cursor-not-allowed': currentQuestionIndex === 0 }">
+                        Previous
+                    </button>
+                    
+                    <div class="space-x-2">
+                        <button 
+                            x-show="!showAnswer && !answeredQuestions.includes(currentQuestion.id)" 
+                            @click="submitAnswer" 
+                            class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg shadow"
+                            :disabled="answeredQuestions.includes(currentQuestion.id)"
+                            :class="{ 'opacity-50 cursor-not-allowed': answeredQuestions.includes(currentQuestion.id) }">
+                            Submit Answer
+                        </button>
+                        <button 
+                            x-show="showAnswer && isNewlyAnswered && currentQuestionIndex < quiz.questions.length - 1 && (showAnswer ^ autoProceedStopped)" 
+                            @click="stopAutoProceed" 
+                            class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-lg shadow">
+                            Stop Auto Proceed
+                        </button>
+                        <button 
+                            x-show="showAnswer && (autoProceedStopped || currentQuestionIndex === quiz.questions.length - 1 || answeredQuestions.includes(currentQuestion.id))" 
+                            @click="nextQuestion" 
+                            class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg shadow"
+                            x-show="currentQuestionIndex < quiz.questions.length - 1">
+                            Next
+                        </button>
+                        <button 
+                            x-show="currentQuestionIndex === quiz.questions.length - 1 && showAnswer" 
+                            @click="finishQuiz" 
+                            class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg shadow">
+                            Finish Quiz
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Page (unchanged) -->
+        <div x-show="currentPage === 'results'" class="max-w-4xl mx-auto">
+            <div class="bg-white rounded-lg shadow-lg p-8 text-center">
+                <div class="mb-6">
+                    <i class="fas fa-trophy text-6xl text-yellow-500 mb-4"></i>
+                    <h2 class="text-3xl font-bold text-gray-800 mb-2">Quiz Complete!</h2>
+                    <p class="text-gray-600">Great job on completing the quiz!</p>
+                </div>
+                
+                <div class="bg-gray-50 rounded-lg p-6 mb-6">
+                    <div class="grid md:grid-cols-3 gap-6">
+                        <div>
+                            <div class="text-3xl font-bold text-indigo-600" x-text="score"></div>
+                            <div class="text-sm text-gray-600">Correct Answers</div>
+                        </div>
+                        <div>
+                            <div class="text-3xl font-bold text-gray-600" x-text="quiz.questions.length"></div>
+                            <div class="text-sm text-gray-600">Total Questions</div>
+                        </div>
+                        <div>
+                            <div class="text-3xl font-bold text-green-600" x-text="Math.round((score / quiz.questions.length) * 100) + '%'"></div>
+                            <div class="text-sm text-gray-600">Score Percentage</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="space-x-4">
+                    <button @click="retakeQuiz()" 
+                            class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                        <i class="fas fa-redo mr-2"></i>Retake Quiz
+                    </button>
+                    <button @click="newQuiz()" 
+                            class="bg-gray-600 text-white px-6 py-2 rounded-lg hover:bg-gray-700 transition-colors">
+                        <i class="fas fa-plus mr-2"></i>New Quiz
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function quizApp() {
+            return {
+                // App state
+                currentPage: 'setup',
+                activeTab: 'upload',
+                
+                // Quiz data
+                quiz: null,
+                uploadedQuiz: null,
+                uploadError: null,
+                
+                // Quiz state
+                currentQuestionIndex: 0,
+                userAnswers: {},
+                answeredQuestions: [],
+                score: 0,
+                totalAnswered: 0,
+                showAnswer: false,
+                isCorrect: false,
+                autoProceedStopped: false, // New state to track if auto-proceed is stopped
+                autoProceedTimer: null, // New state to store the timer ID
+                isNewlyAnswered: false,
+                jsonTextInput: '',
+                
+                // Prompt builder
+                promptBuilder: {
+                    topic: '',
+                    questionCount: 10,
+                    types: {
+                        multiple_choice: true,
+                        fill_blank: false,
+                        identification: false
+                    },
+                    difficulty: 'medium',
+                    details: '' // New state for additional details
+                },
+                generatedPrompt: '',
+                
+                // Computed properties
+                get currentQuestion() {
+                    return this.quiz && this.quiz.questions ? this.quiz.questions[this.currentQuestionIndex] : null;
+                },
+                
+                // File upload handler
+                handleFileUpload(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    
+                    if (file.type !== 'application/json') {
+                        this.uploadError = 'Please select a valid JSON file.';
+                        this.uploadedQuiz = null;
+                        return;
+                    }
+                    
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const jsonData = JSON.parse(e.target.result);
+                            this.validateQuizData(jsonData);
+                            this.uploadedQuiz = jsonData;
+                            this.uploadError = null;
+                        } catch (error) {
+                            this.uploadError = 'Invalid JSON format: ' + error.message;
+                            this.uploadedQuiz = null;
+                        }
+                    };
+                    reader.readAsText(file);
+                },
+                
+                // Validate quiz JSON structure
+                validateQuizData(data) {
+                    if (!data.questions || !Array.isArray(data.questions)) {
+                        throw new Error('Quiz must have a "questions" array');
+                    }
+                    
+                    if (data.questions.length === 0) {
+                        throw new Error('Quiz must have at least one question');
+                    }
+                    
+                    data.questions.forEach((question, index) => {
+                        if (!question.id) {
+                            throw new Error(`Question ${index + 1} must have an "id"`);
+                        }
+                        if (!question.type) {
+                            throw new Error(`Question ${index + 1} must have a "type"`);
+                        }
+                        if (!question.question) {
+                            throw new Error(`Question ${index + 1} must have a "question" text`);
+                        }
+                        if (!question.answer) {
+                            throw new Error(`Question ${index + 1} must have an "answer"`);
+                        }
+                        
+                        const validTypes = ['multiple_choice', 'fill_blank', 'identification'];
+                        if (!validTypes.includes(question.type)) {
+                            throw new Error(`Question ${index + 1} has invalid type. Must be one of: ${validTypes.join(', ')}`);
+                        }
+                        
+                        if (question.type === 'multiple_choice') {
+                            if (!question.options || !Array.isArray(question.options)) {
+                                throw new Error(`Multiple choice question ${index + 1} must have an "options" array`);
+                            }
+                            if (question.options.length < 2) {
+                                throw new Error(`Multiple choice question ${index + 1} must have at least 2 options`);
+                            }
+                            if (!question.options.includes(question.answer)) {
+                                throw new Error(`Multiple choice question ${index + 1} answer must be one of the options`);
+                            }
+                        }
+                    });
+                },
+                
+                // Start quiz
+                startQuiz() {
+                    if (!this.uploadedQuiz || !this.uploadedQuiz.questions || !Array.isArray(this.uploadedQuiz.questions)) {
+                        console.log('Cannot start quiz: Invalid quiz data'); // Debug
+                        return;
+                    }
+                    
+                    this.quiz = this.uploadedQuiz;
+                    this.currentPage = 'quiz';
+                    this.resetQuizState();
+                },
+                
+                // Computed properties
+                get currentQuestion() {
+                    return this.quiz && this.quiz.questions ? this.quiz.questions[this.currentQuestionIndex] : null;
+                },
+                
+                // ... (handleFileUpload, validateQuizData, startQuiz, checkAnswer, finishQuiz, exitQuiz, retakeQuiz, newQuiz, generatePrompt, copyPrompt, init remain unchanged)
+                
+                // Reset quiz state
+                resetQuizState() {
+                    this.currentQuestionIndex = 0;
+                    // Initialize userAnswers with null for each question ID
+                    this.userAnswers = {};
+                    this.quiz.questions.forEach(question => {
+                        this.userAnswers[question.id] = null;
+                    });
+                    this.answeredQuestions = [];
+                    this.score = 0;
+                    this.totalAnswered = 0;
+                    this.showAnswer = false;
+                    this.isCorrect = false;
+                    this.autoProceedStopped = false;
+                    this.isNewlyAnswered = false;
+                    if (this.autoProceedTimer) {
+                        clearTimeout(this.autoProceedTimer);
+                        this.autoProceedTimer = null;
+                    }
+                    console.log('Quiz state reset - Initial question index:', this.currentQuestionIndex);
+                },
+                
+                // Submit answer
+                submitAnswer() {
+                    if (!this.currentQuestion || this.answeredQuestions.includes(this.currentQuestion.id)) {
+                        console.log('Cannot submit: No current question or already answered', this.currentQuestion?.id);
+                        return;
+                    }
+                    
+                    const userAnswer = this.userAnswers[this.currentQuestion.id];
+                    if (userAnswer === undefined || userAnswer === null || userAnswer === '') {
+                        alert('Please provide an answer before submitting.');
+                        console.log('No answer provided for question ID:', this.currentQuestion.id);
+                        return;
+                    }
+                    
+                    console.log('Submitting answer:', userAnswer, 'for question ID:', this.currentQuestion.id);
+                    // Check if answer is correct
+                    this.isCorrect = this.checkAnswer(userAnswer, this.currentQuestion.answer, this.currentQuestion.type);
+                    
+                    // Update score and state
+                    if (this.isCorrect) {
+                        this.score++;
+                    }
+                    this.totalAnswered++;
+                    this.answeredQuestions.push(this.currentQuestion.id);
+                    this.showAnswer = true;
+                    this.isNewlyAnswered = true; // Mark as newly answered
+                    this.autoProceedStopped = false; // Reset auto-proceed state
+                    
+                    // Clear any existing timer
+                    if (this.autoProceedTimer) {
+                        clearTimeout(this.autoProceedTimer);
+                        this.autoProceedTimer = null;
+                    }
+                    
+                    // Start auto-proceed timer if not on the last question
+                    if (!this.autoProceedStopped && this.currentQuestionIndex < this.quiz.questions.length - 1) {
+                        this.autoProceedTimer = setTimeout(() => {
+                            if (!this.autoProceedStopped) {
+                                this.nextQuestion();
+                            }
+                        }, 2000);
+                    }
+                },
+                
+                // Stop auto-proceed
+                stopAutoProceed() {
+                    this.autoProceedStopped = true;
+                    if (this.autoProceedTimer) {
+                        clearTimeout(this.autoProceedTimer);
+                        this.autoProceedTimer = null;
+                    }
+                    console.log('Auto-proceed stopped for question ID:', this.currentQuestion.id);
+                },
+                
+                // Navigation methods
+                nextQuestion() {
+                    if (this.currentQuestionIndex < this.quiz.questions.length - 1) {
+                        this.currentQuestionIndex++;
+                        this.showAnswer = this.answeredQuestions.includes(this.currentQuestion.id);
+                        this.isNewlyAnswered = false; // Reset for new question
+                        this.autoProceedStopped = false; // Reset auto-proceed
+                        if (this.autoProceedTimer) {
+                            clearTimeout(this.autoProceedTimer);
+                            this.autoProceedTimer = null;
+                        }
+                        if (this.showAnswer) {
+                            const userAnswer = this.userAnswers[this.currentQuestion.id];
+                            this.isCorrect = this.checkAnswer(userAnswer, this.currentQuestion.answer, this.currentQuestion.type);
+                        }
+                        console.log('Next question - Index:', this.currentQuestionIndex, 'Question ID:', this.currentQuestion?.id);
+                    }
+                },
+                
+                previousQuestion() {
+                    if (this.currentQuestionIndex > 0) {
+                        this.currentQuestionIndex--;
+                        this.showAnswer = this.answeredQuestions.includes(this.currentQuestion.id);
+                        this.isNewlyAnswered = false; // Reset for previous question
+                        this.autoProceedStopped = false; // Reset auto-proceed
+                        if (this.autoProceedTimer) {
+                            clearTimeout(this.autoProceedTimer);
+                            this.autoProceedTimer = null;
+                        }
+                        if (this.showAnswer) {
+                            const userAnswer = this.userAnswers[this.currentQuestion.id];
+                            this.isCorrect = this.checkAnswer(userAnswer, this.currentQuestion.answer, this.currentQuestion.type);
+                        }
+                        console.log('Previous question - Index:', this.currentQuestionIndex, 'Question ID:', this.currentQuestion?.id);
+                    }
+                },
+                
+                // Check if answer is correct
+                checkAnswer(userAnswer, correctAnswer, questionType) {
+                    const normalize = (str) => str.toString().toLowerCase().trim();
+                    
+                    switch (questionType) {
+                        case 'multiple_choice':
+                            return normalize(userAnswer) === normalize(correctAnswer);
+                        case 'fill_blank':
+                        case 'identification':
+                            // For text answers, allow some flexibility
+                            const userNorm = normalize(userAnswer);
+                            const correctNorm = normalize(correctAnswer);
+                            
+                            // Exact match
+                            if (userNorm === correctNorm) return true;
+                            
+                            // Check if user answer contains the correct answer or vice versa
+                            if (userNorm.includes(correctNorm) || correctNorm.includes(userNorm)) {
+                                return true;
+                            }
+                            
+                            // For very short answers, be more strict
+                            if (correctNorm.length <= 3) {
+                                return userNorm === correctNorm;
+                            }
+                            
+                            return false;
+                        default:
+                            return false;
+                    }
+                },
+                
+                // Finish quiz
+                finishQuiz() {
+                    this.currentPage = 'results';
+                },
+                
+                // Exit quiz
+                exitQuiz() {
+                    if (confirm('Are you sure you want to exit the quiz? Your progress will be lost.')) {
+                        this.currentPage = 'setup';
+                        this.activeTab = 'upload';
+                    }
+                },
+                
+                // Retake quiz
+                retakeQuiz() {
+                    this.resetQuizState();
+                    this.currentPage = 'quiz';
+                },
+                
+                // New quiz
+                newQuiz() {
+                    this.currentPage = 'setup';
+                    this.activeTab = 'upload';
+                    this.uploadedQuiz = null;
+                    this.uploadError = null;
+                    this.quiz = null;
+                },
+
+                // Handle JSON text input
+                handleJsonTextInput() {
+                    if (!this.jsonTextInput) {
+                        this.uploadError = 'Please provide JSON text.';
+                        this.uploadedQuiz = null;
+                        return;
+                    }
+                    
+                    try {
+                        const jsonData = JSON.parse(this.jsonTextInput);
+                        this.validateQuizData(jsonData);
+                        this.uploadedQuiz = jsonData;
+                        this.uploadError = null;
+                    } catch (error) {
+                        this.uploadError = 'Invalid JSON format: ' + error.message;
+                        this.uploadedQuiz = null;
+                    }
+                },
+                
+                // Prompt builder methods
+                generatePrompt() {
+                    const selectedTypes = Object.keys(this.promptBuilder.types)
+                        .filter(type => this.promptBuilder.types[type])
+                        .map(type => type.replace('_', ' '));
+                    
+                    if (selectedTypes.length === 0) {
+                        alert('Please select at least one question type.');
+                        return;
+                    }
+                    
+                    this.generatedPrompt = `Create a quiz in JSON format with the following specifications:
+
+        Topic: ${this.promptBuilder.topic || 'General Knowledge'}
+        Number of Questions: ${this.promptBuilder.questionCount}
+        Question Types: ${selectedTypes.join(', ')}
+        Difficulty Level: ${this.promptBuilder.difficulty}
+        ${this.promptBuilder.details ? `Additional Details: ${this.promptBuilder.details}` : ''}
+
+        Please format the JSON exactly as follows:
+
+        {
+        "title": "${this.promptBuilder.topic || 'Quiz'} Quiz",
+        "description": "A ${this.promptBuilder.difficulty} level quiz about ${this.promptBuilder.topic || 'general knowledge'}",
+        "questions": [
+            // For multiple choice questions:
+            {
+            "id": 1,
+            "type": "multiple_choice",
+            "question": "Your question here?",
+            "options": ["Option A", "Option B", "Option C", "Option D"],
+            "answer": "Correct Option"
+            },
+            // For fill in the blank questions:
+            {
+            "id": 2,
+            "type": "fill_blank",
+            "question": "Complete this sentence: The capital of France is ____.",
+            "answer": "Paris"
+            },
+            // For identification questions:
+            {
+            "id": 3,
+            "type": "identification",
+            "question": "Who is the author of this famous work?",
+            "answer": "Author Name"
+            }
+        ]
+        }
+
+        Important requirements:
+        - Each question must have a unique numeric id
+        - Question types must be exactly: "multiple_choice", "fill_blank", or "identification"
+        - Multiple choice questions must have an "options" array with 4 choices
+        - The "answer" field must contain the exact correct answer
+        - For multiple choice, the answer must match one of the options exactly
+        - Make sure the JSON is valid and properly formatted
+        - Create exactly ${this.promptBuilder.questionCount} questions
+        - Mix the question types as requested: ${selectedTypes.join(', ')}
+        ${this.promptBuilder.details ? `- Incorporate these additional details: ${this.promptBuilder.details}` : ''}`;
+                },
+                
+                // Copy prompt to clipboard
+                copyPrompt() {
+                    navigator.clipboard.writeText(this.generatedPrompt).then(() => {
+                        alert('Prompt copied to clipboard!');
+                    }).catch(() => {
+                        // Fallback for older browsers
+                        const textArea = document.createElement('textarea');
+                        textArea.value = this.generatedPrompt;
+                        document.body.appendChild(textArea);
+                        textArea.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(textArea);
+                        alert('Prompt copied to clipboard!');
+                    });
+                },
+                
+                // Initialize app
+                init() {
+                    console.log('Quiz Buddy App initialized');
+                }
+            };
+        }
+    </script>
+</body>
+</html>
